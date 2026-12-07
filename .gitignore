@@ -16,3 +16,6 @@ model/__pycache__/
 .pytest_cache/
 results_*.xml
 *.pdf
+__pycache__/
+sim_build/
+results.xml
