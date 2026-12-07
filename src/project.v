@@ -31,7 +31,7 @@ module tt_um_julaabgamu_rsa (
   // 0 = one tracker at manual lag L (0..31). 1 = four trackers at taps 0/8/16/24.
   // Tests/lint pick a build with -DRSA_ADAPTIVE=1; hardening uses this default.
 `ifndef RSA_ADAPTIVE
-`define RSA_ADAPTIVE 0
+`define RSA_ADAPTIVE 1
 `endif
   localparam ADAPTIVE = `RSA_ADAPTIVE;
 
