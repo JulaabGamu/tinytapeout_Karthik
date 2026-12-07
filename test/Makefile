@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = project.v bus_if.v resp_phase.v lag_line.v rsa_tracker.v lag_select.v
+PROJECT_SOURCES = project.v
 
 # Build variant: `make RSA_ADAPTIVE=1`. Unset = the default in src/project.v
 # (which is also what gets hardened, so gate-level tests leave it unset).
