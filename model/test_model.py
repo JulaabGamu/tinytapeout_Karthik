@@ -70,16 +70,57 @@ def test_knee_tracks_tau():
     assert all(0 <= s <= 16 for s in shifts), (knees, shifts)
 
 
-@pytest.mark.parametrize("tau_s", [0.0, 0.32, 0.64, 0.96])
-def test_adaptive_picks_a_plateau_tap(tau_s):
-    events, curve = sweep(tau_s)
+def adaptive_knee(tau_s, seed):
     chip = RsaChip(adaptive=True)
-    run(chip, events, lag=0, cfg1_extra=0x10)  # adaptive_en
-    best = chip.best_lag
+    events = generate(tau_s=tau_s, rsa_amp=A, seed=seed, duration_s=180)
+    run(chip, events, lag=0, cfg1_extra=0x50)  # adaptive_en + lag_div2
+    return chip
+
+
+@pytest.mark.parametrize("tau_s", [0.0, 0.32, 0.64, 0.96])
+def test_adaptive_knee_rule_and_plateau(tau_s):
+    chip = adaptive_knee(tau_s, seed=1)
     avgs = [t.avg for t in chip.trackers]
-    assert best == avgs.index(max(avgs))  # argmax, lowest index on ties
-    tap_rsa = [curve[t] for t in ADAPTIVE_TAPS]
-    assert tap_rsa[best] >= 0.85 * max(tap_rsa), (best, tap_rsa)
+    top = max(avgs)
+    assert chip.best_lag == next(i for i, a in enumerate(avgs) if a >= top - (top >> 3))
+    # with the doubled range the trackers reach the ~2A plateau
+    assert abs(top / 8 - 2 * A) <= 0.10 * 2 * A, avgs
+    # the selected tap's RSA is on the plateau too
+    assert avgs[chip.best_lag] / 8 >= 0.85 * 2 * A, avgs
+
+
+def test_adaptive_knee_tracks_tau():
+    taus = [0.0, 0.32, 0.64, 0.96]
+    picks = [[adaptive_knee(t, seed).best_lag for seed in (1, 2, 3)] for t in taus]
+    medians = [sorted(p)[1] for p in picks]
+    assert medians == sorted(medians), picks          # monotone in tau
+    assert medians[0] < medians[-1], picks             # and actually moves
+    # stable across recordings: seeds agree within one tap
+    assert all(max(p) - min(p) <= 1 for p in picks), picks
+
+
+def test_argmax_would_saturate_without_div2():
+    """Why lag_div2 + knee exist: with the 1.24 s line, the tap averages are
+    still rising at tap 24, so no selection rule can see the plateau."""
+    for tau_s in (0.32, 0.64):
+        chip = RsaChip(adaptive=True)
+        run(chip, generate(tau_s=tau_s, rsa_amp=A), lag=0, cfg1_extra=0x10)
+        avgs = [t.avg for t in chip.trackers]
+        assert avgs == sorted(avgs) and avgs[3] > avgs[2], avgs
+
+
+def test_lag_div2_shifts_every_other_sample():
+    for div2, expected in ((0, list(range(1, 11))), (1, [0, 1, 1, 2, 2, 3, 3, 4, 4, 5])):
+        chip = RsaChip()
+        chip.write(A_CFG1, div2 << 6)
+        shifts = []
+        real_push = chip.line.push
+        chip.line.push = lambda p: (shifts.append(p), real_push(p))
+        counts = []
+        for k in range(10):
+            chip.write(A_RESP, 100 if k % 4 < 2 else -100 & 0xFF)
+            counts.append(len(shifts))
+        assert counts == expected, (div2, counts)
 
 
 # ---- bit-level unit checks (these mirror the RTL unit tests) -----------------

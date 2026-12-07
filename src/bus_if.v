@@ -34,6 +34,7 @@ module bus_if (
     output reg  [3:0]  hyst,         // CFG1[3:0]
     output reg         adaptive_en,  // CFG1[4]
     output reg         use_best_lag, // CFG1[5]
+    output reg         lag_div2,     // CFG1[6]
     output wire        clear_stats,  // pulse
     output wire        clear_status  // pulse
 );
@@ -68,6 +69,7 @@ module bus_if (
       hyst         <= 4'd0;
       adaptive_en  <= 1'b0;
       use_best_lag <= 1'b0;
+      lag_div2     <= 1'b0;
     end else if (wr) begin
       case (addr)
         3'd0: rr_lo <= data;
@@ -76,6 +78,7 @@ module bus_if (
           hyst         <= data[3:0];
           adaptive_en  <= data[4];
           use_best_lag <= data[5];
+          lag_div2     <= data[6];
         end
         default: ;
       endcase

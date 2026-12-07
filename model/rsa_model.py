@@ -142,6 +142,8 @@ class RsaChip:
         self.h = 0                # CFG1[3:0]
         self.adaptive_en = 0      # CFG1[4]
         self.use_best_lag = 0     # CFG1[5]
+        self.lag_div2 = 0         # CFG1[6]: lag line shifts every 2nd sample
+        self.div_cnt = 0          # 1-bit sample counter for lag_div2
         self.best_lag = 0         # 2-bit tap index, ADAPTIVE only
         self.resp_phase = RespPhase()
         self.line = LagLine()
@@ -172,17 +174,23 @@ class RsaChip:
                 t.rr(rr, self.line.tap(self.tap_of(i)))
         elif addr == A_RESP:
             phase = self.resp_phase.step(to_signed(data, 8), self.h)
-            self.line.push(phase)
+            # lag_div2: shift on every 2nd sample only, doubling the lag range
+            # (0..2.48 s at 25 Hz) at 80 ms resolution. Trackers still run every
+            # sample; the delayed phase simply holds between shifts.
+            if not self.lag_div2 or self.div_cnt:
+                self.line.push(phase)
+            self.div_cnt ^= 1
             for i, t in enumerate(self.trackers):
                 t.resp(self.line.tap(self.tap_of(i)))
             if self.adaptive and self.adaptive_en:
-                self.best_lag = self._argmax()
+                self.best_lag = self._knee()
         elif addr == A_CFG0:
             self.lag = data & 0x1F
         elif addr == A_CFG1:
             self.h = data & 0xF
             self.adaptive_en = (data >> 4) & 1
             self.use_best_lag = (data >> 5) & 1
+            self.lag_div2 = (data >> 6) & 1
         elif addr == A_CTRL:
             if data & 1:
                 for t in self.trackers:
@@ -193,12 +201,17 @@ class RsaChip:
                     t.empty = 0
         # addr 6, 7: no write effect
 
-    def _argmax(self):
-        best = 0
-        for i in range(1, len(self.trackers)):
-            if self.trackers[i].avg > self.trackers[best].avg:  # lowest index wins ties
-                best = i
-        return best
+    def _knee(self):
+        """Lowest tap whose average is within 1/8 of the best one.
+
+        Peak-valley RSA rises with lag until the delayed windows capture the
+        extremes, then plateaus at ~2A. Argmax lands anywhere on that plateau;
+        the knee (first tap on it) is what moves with the physiological lag.
+        """
+        avgs = [t.avg for t in self.trackers]
+        top = max(avgs)
+        threshold = top - (top >> 3)
+        return next(i for i, a in enumerate(avgs) if a >= threshold)
 
     # ---- outputs -----------------------------------------------------------
     def read(self, addr):

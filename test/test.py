@@ -138,10 +138,11 @@ async def test_vector_files(dut):
 
 @cocotb.test()
 async def test_adaptive_config_bits(dut):
-    """adaptive_en + use_best_lag (ignored by the single build, must still match the model)."""
+    """adaptive_en / use_best_lag / lag_div2 combinations (adaptive bits are
+    ignored by the single build, which must still match the model)."""
     host = Host(dut)
     await host.start()
-    for cfg in (0x10, 0x30):
+    for cfg in (0x10, 0x30, 0x40, 0x70):
         await host.reset()
         await replay(host, "nominal", cfg1_or=cfg)
         dut._log.info(f"cfg1|={cfg:#x}: best_lag={host.model.best_lag}")

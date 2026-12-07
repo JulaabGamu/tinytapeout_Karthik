@@ -4,6 +4,9 @@
  *
  * RSA Vagal-Tone Engine - Tiny Tapeout top level.
  *
+ * lag_div2 (CFG1[6]) makes the lag line shift on every 2nd sample, doubling
+ * the lag range to 0..2.48 s at 25 Hz for one extra flop.
+ *
  * Event timing for one RESP write (T = cycle of the bus_if pulse):
  *   T   : resp_phase updates s/phase, lag_line shifts in the new phase
  *   T+1 : trackers see the new delayed phase and may close a breath
@@ -41,7 +44,7 @@ module tt_um_julaabgamu_rsa (
   wire [7:0]  resp;
   wire [4:0]  lag;
   wire [3:0]  hyst;
-  wire        adaptive_en, use_best_lag;
+  wire        adaptive_en, use_best_lag, lag_div2;
 
   bus_if u_bus (
       .clk(clk), .rst_n(rst_n),
@@ -50,6 +53,7 @@ module tt_um_julaabgamu_rsa (
       .ev_rr(ev_rr), .rr(rr),
       .ev_resp(ev_resp), .resp(resp),
       .lag(lag), .hyst(hyst), .adaptive_en(adaptive_en), .use_best_lag(use_best_lag),
+      .lag_div2(lag_div2),
       .clear_stats(clear_stats), .clear_status(clear_status)
   );
 
@@ -68,8 +72,16 @@ module tt_um_julaabgamu_rsa (
   wire [4:0]  lag_used;
   wire        delayed_dbg;
 
+  // 1-bit sample counter: with lag_div2 the line shifts on odd samples only.
+  reg div_cnt;
+  always @(posedge clk) begin
+    if (!rst_n)       div_cnt <= 1'b0;
+    else if (ev_resp) div_cnt <= ~div_cnt;
+  end
+  wire line_shift = ev_resp & (~lag_div2 | div_cnt);
+
   lag_line u_line (
-      .clk(clk), .rst_n(rst_n), .en(ev_resp),
+      .clk(clk), .rst_n(rst_n), .en(line_shift),
       .phase_in(phase_next), .tap(lag_used),
       .line(line), .tap_out(delayed_dbg)
   );

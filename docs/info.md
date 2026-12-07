@@ -10,10 +10,10 @@ Per respiration sample (written to address 2):
 
 1. **Smoothing.** A one-pole IIR filter: `s += ((x << 2) - s) >>> 2`, where `s` is 10-bit signed Q8.2.
 2. **Phase detection with hysteresis.** During inspiration the engine tracks the peak, and switches to expiration once `s` falls more than `H<<2` below it. During expiration it tracks the trough, and switches back once `s` rises more than `H<<2` above it.
-3. **Lag compensation.** The phase bit enters a 32-deep shift register. The delayed phase is the bit at tap `L` (0–31 samples), which compensates for heart rate lagging behind breathing.
+3. **Lag compensation.** The phase bit enters a 32-deep shift register. The delayed phase is the bit at tap `L`, which compensates for heart rate lagging behind breathing. By default the register shifts on every sample (0–1.24 s range at 25 Hz). With `lag_div2` set, it shifts on every second sample (0–2.48 s range).
 4. **Per-breath RSA.** Each beat is assigned to the delayed phase: `min_insp` holds the shortest R-R during inspiration and `max_exp` the longest during expiration. When the delayed phase goes from expiration back to inspiration, the breath is complete, and the engine outputs `RSA = max(0, max_exp - min_insp)` and updates an exponential running average (Q12.3). A breath where either window saw no beat produces no result and sets a sticky status flag instead.
 
-When built with `RSA_ADAPTIVE=1`, four trackers run in parallel at taps 0, 8, 16 and 24. The engine reports the tap with the highest running average as `best_lag`, and the outputs follow either that tap or the manual lag.
+When built with `RSA_ADAPTIVE=1`, four trackers run in parallel at taps 0, 8, 16 and 24. Peak-valley RSA rises with lag and then levels off at a plateau. The engine reports the *knee* as `best_lag`: the lowest tap whose average is within 1/8 of the best one. The knee is what moves with the physiological lag. The outputs follow either `best_lag` or the manual lag.
 
 ### Register map
 
@@ -25,7 +25,7 @@ Writes: put the data on `ui_in` and the address on `uio[3:1]`. Raise `uio[0]` (W
 | 1 | RR[11:8] in [3:0], commits a beat | {best_lag[1:0], empty, tick, RSA[11:8]} |
 | 2 | respiration sample (signed 8-bit) | RSA average [7:0] (Q12.3) |
 | 3 | CFG0: L[4:0] | {0, RSA average [14:8]} |
-| 4 | CFG1: H[3:0], adaptive_en[4], use_best_lag[5] | breath count |
+| 4 | CFG1: H[3:0], adaptive_en[4], use_best_lag[5], lag_div2[6] | breath count |
 | 5 | CTRL: clear_stats[0], clear_status[1] | smoothed respiration s[9:2] |
 | 6 | – | {phase, delayed phase, 0, lag in use[4:0]} |
 | 7 | – | 0xA5 (ID) |
