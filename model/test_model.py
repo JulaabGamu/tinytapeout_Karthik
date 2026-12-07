@@ -7,8 +7,10 @@ this, and why these assertions differ from the plan's first wording):
   contains that beat once L >= tau, and stays containing it for about half a
   breath after. So RSA-vs-L is a step-up-then-plateau, not a peak at tau:
     * the plateau height is ~2A  (amplitude recovery)
-    * the knee (first L reaching the plateau) moves one-for-one with tau
-      (lag recovery), offset by roughly half a beat interval of margin.
+    * the knee (first L reaching 90% of the plateau) moves monotonically with
+      tau (lag recovery), but not one-for-one: 0.60/0.80/1.00 s for
+      tau = 0/0.32/0.64 s, a slope of ~0.6 (IIR delay, hysteresis and beat
+      spacing all add margin that shrinks as tau grows).
 """
 
 import pytest
