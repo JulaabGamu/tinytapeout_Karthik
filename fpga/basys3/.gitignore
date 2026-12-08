@@ -1,0 +1,6 @@
+build/
+.Xil/
+*.jou
+*.log
+sim/sim_build/
+sim/results.xml
