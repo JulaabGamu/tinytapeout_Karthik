@@ -88,7 +88,7 @@ How to read the table:
   - StreamCore supports lags 0–15 (the dedicated engine supports 0–31) and runs one tracker, so it is
     comparable to the 1-tracker row, and slightly favoured.
   - 1,664 of StreamCore's 1,942 flops are its 104×16 program memory. On a real chip that would be a ROM or SRAM macro,
-    which Tiny Tapeout's digital flow doesn't offer. Even with the memory removed, the core is several times the dedicated datapath.
+    which Tiny Tapeout's digital flow doesn't offer. Even without it, StreamCore keeps 278 flops, about twice the tile's 140, plus a full ALU, decoder and register file.
   - The program is 98 instructions. The plan's 32-word budget was not realistic for two event handlers.
 
 ## Repository map
