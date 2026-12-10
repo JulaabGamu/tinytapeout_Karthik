@@ -1,6 +1,6 @@
 # Tiny Tapeout project information
 project:
-  title:        "RSA Vagal-Tone Engine"      # Project title
+  title:        "Vagal-Tone Engine"      # Project title
   author:       "Karthik"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
   description:  "Streaming respiratory sinus arrhythmia (vagal tone) engine with phase-lag compensation"      # One line description of what your project does
